@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Simulateur Salaire — Dr.</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;min-height:100vh;padding-bottom:100px}
+/* Sticky total */
+.sticky-total{position:fixed;top:0;left:0;right:0;background:#1a1a2e;color:#fff;z-index:100;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.st-label{font-size:11px;opacity:.6;text-transform:uppercase;letter-spacing:.5px}
+.st-amount{font-size:22px;font-weight:800;color:#06d6a0}
+.st-yr{font-size:12px;opacity:.7;text-align:right}
+/* Sections */
+.section{margin:16px 12px 0;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer;user-select:none}
+.section-header h3{font-size:15px;font-weight:700}
+.section-body{padding:0 16px 14px;border-top:1px solid #f0f0f0}
+/* Save bar at top (below sticky) */
+.savebar{margin:72px 12px 0;background:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.savebar input[type=text]{border:1.5px solid #ddd;border-radius:8px;padding:8px 12px;font-size:14px;flex:1;min-width:140px;outline:none}
+.savebar input[type=text]:focus{border-color:#4361ee}
+.sbtn{padding:8px 14px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:5px}
+.sbtn-save{background:#1a1a2e;color:#fff}
+.sbtn-load{background:#f0f2f5;color:#444;border:1px solid #ddd}
+/* Toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f5f5f5}
+.toggle-row:last-child{border-bottom:none}
+.tname{font-size:14px;font-weight:600}
+.toggle{width:44px;height:24px;border-radius:12px;border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.toggle::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;transition:left .2s}
+.toggle.on{background:#1a1a2e}.toggle.on::after{left:23px}
+.toggle.off{background:#ccc}.toggle.off::after{left:3px}
+/* Param rows */
+.param{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:13px;color:#555;border-bottom:1px solid #f5f5f5}
+.param:last-child{border-bottom:none}
+.param label{flex:1;padding-right:8px}
+.param input[type=range]{width:100px;accent-color:#c0392b}
+.param input[type=number]{width:70px;border:1px solid #ddd;border-radius:8px;padding:6px 8px;font-size:14px;text-align:center}
+.pval{font-weight:700;min-width:44px;text-align:right;font-size:13px}
+/* Net boxes */
+.net-box{margin-top:10px;padding:10px 12px;border-radius:9px;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:4px}
+.net-box .sub{font-size:11px;font-weight:400;color:#888}
+/* ZSD */
+.zsd-block{background:rgba(192,57,43,.07);border-radius:9px;padding:10px 12px;margin-top:10px}
+.zsd-block .zsd-title{font-size:12px;font-weight:700;color:#c0392b;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.zsd-block .zsd-title input[type=checkbox]{width:16px;height:16px;accent-color:#c0392b}
+.zsd-nb-row{display:flex;align-items:center;gap:8px;font-size:12px;color:#666}
+/* Planning grid (compact, tap-based) */
+.grid-note{font-size:11px;color:#888;padding:8px 0 4px;font-style:italic}
+.pgrid-mobile{display:grid;grid-template-columns:48px repeat(7,1fr);gap:3px;font-size:10px}
+.ph{background:#1a1a2e;color:#fff;border-radius:5px;padding:5px 2px;text-align:center;font-weight:600;font-size:10px}
+.per-lbl{background:#e9ecef;border-radius:5px;padding:4px 2px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#666;writing-mode:vertical-lr;text-orientation:mixed;transform:rotate(180deg)}
+.pcell{border-radius:5px;min-height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:9px;font-weight:700;text-align:center;line-height:1.2;padding:2px;transition:opacity .15s;user-select:none}
+.pcell.empty{background:#e9ecef;border:1.5px dashed #ccc}
+.pcell.act-permadoc{background:#ff6b35;color:#fff}
+.pcell.act-formation{background:#4361ee;color:#fff}
+.pcell.act-chu{background:#06d6a0;color:#1a1a2e}
+.pcell.act-garde{background:#7b2fbe;color:#fff}
+/* Week tabs */
+.week-nav{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.wtab{padding:7px 16px;border-radius:8px;border:none;cursor:pointer;font-weight:600;font-size:13px;background:#e0e0e0;color:#555;transition:all .2s}
+.wtab.active{background:#1a1a2e;color:#fff}
+.wtab.inactive-week{opacity:.4}
+.week-b-toggle{font-size:11px;font-weight:600;padding:6px 10px;border-radius:7px;border:1.5px solid #bbb;background:#fff;cursor:pointer;color:#666}
+.week-b-toggle.enabled{border-color:#1a1a2e;color:#1a1a2e}
+.wbtn{padding:6px 10px;border:1px solid #ddd;border-radius:7px;background:#fff;cursor:pointer;font-size:11px;color:#888}
+/* Colors reference */
+.legend-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 4px}
+.lchip{padding:5px 10px;border-radius:14px;font-size:11px;font-weight:700}
+/* Summary detail */
+.sum-detail{display:flex;flex-direction:column;gap:0}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:14px}
+.sum-row:last-child{border-bottom:none}
+.sum-row .label{color:#555}
+.sum-row .amount{font-weight:700}
+.sum-row.total-row{padding-top:12px;margin-top:4px}
+.sum-row.total-row .label{font-size:15px;font-weight:700;color:#1a1a2e}
+.sum-row.total-row .amount{font-size:18px;font-weight:800;color:#06d6a0}
+/* Toast */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<!-- Sticky total bar -->
+<div class="sticky-total">
+  <div>
+    <div class="st-label">Total net / mois</div>
+    <div class="st-amount" id="st-tot">0€</div>
+  </div>
+  <div class="st-yr">
+    <div class="st-label">/ an</div>
+    <div id="st-yr" style="font-size:16px;font-weight:700">0€</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Save/Load -->
+<div class="savebar">
+  <input type="text" id="scenario-name" placeholder="Nom du scénario" maxlength="60">
+  <button class="sbtn sbtn-save" onclick="saveScenario()">💾</button>
+  <button class="sbtn sbtn-load" onclick="document.getElementById('file-input').click()">📂</button>
+  <input type="file" id="file-input" accept=".json" style="display:none" onchange="loadScenario(event)">
+</div>
+
+<!-- Permadoc -->
+<div class="section" id="card-permadoc">
+  <div class="section-header" onclick="toggleSection('sec-permadoc')">
+    <h3>🏥 Permadoc (Thiers, ZRR)</h3>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="net-box" style="background:transparent;padding:0;margin:0;color:#c0392b;font-size:13px"><span id="m-p-ndj">—</span>/demi-j</div>
+      <button class="toggle on" id="tog-permadoc" onclick="event.stopPropagation();tog('permadoc')"></button>
+    </div>
+  </div>
+  <div class="section-body" id="sec-permadoc">
+    <div class="param">
+      <label>Prix consult.</label>
+      <input type="range" min="57" max="120" value="70" id="p-price" oninput="upAll()">
+      <span class="pval" id="v-price">70€</span>
+    </div>
+    <div class="param">
+      <label>Patients / demi-j</label>
+      <input type="range" min="3" max="12" value="8" id="p-pts" oninput="upAll()">
+      <span class="pval" id="v-pts">8</span>
+    </div>
+    <div class="param">
+      <label>Charges sociales</label>
+      <input type="range" min="20" max="55" value="45" id="p-social" oninput="upAll()">
+      <span class="pval" id="v-social">45%</span>
+    </div>
+
+    <div class="zsd-block">
+      <div class="zsd-title">
+        <input type="checkbox" id="p-zsd-on" onchange="upAll()">
+        <label for="p-zsd-on">Zone sous-dotée (+200€ brut/demi-j)</label>
+      </div>
+      <div class="zsd-nb-row">
+        <span>Demi-j éligibles ce mois :</span>
+        <input type="number" id="p-zsd-nb" value="0" min="0" max="6" step="1" oninput="upAll()" style="width:55px;border:1px solid #ddd;border-radius:7px;padding:5px;font-size:14px;text-align:center">
+        <span>/ 6 max</span>
+        <span style="font-weight:700;color:#c0392b" id="m-zsd-amt"></span>
+      </div>
+    </div>
+    <div style="font-size:10.5px;color:#888;padding-top:8px">CA×80%×(1−charges) — IR 0% (ZRR Thiers)</div>
+  </div>
+</div>
+
+<!-- Formation -->
+<div class="section" id="card-formation">
+  <div class="section-header" onclick="toggleSection('sec-formation')">
+    <h3>📚 Formation</h3>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="color:#2d4de0;font-size:13px;font-weight:700"><span id="m-f-ndj">—</span>/demi-j</div>
+      <button class="toggle on" id="tog-formation" onclick="event.stopPropagation();tog('formation')"></button>
+    </div>
+  </div>
+  <div class="section-body" id="sec-formation">
+    <div class="param">
+      <label>Brut / journée (€)</label>
+      <input type="number" id="f-brut" value="1200" min="200" max="5000" step="50" oninput="upAll()">
+    </div>
+    <div style="font-size:10.5px;color:#888;padding-top:6px">Brut×55%×80% (−45% charges −20% IR)</div>
+  </div>
+</div>
+
+<!-- CHU -->
+<div class="section" id="card-chu">
+  <div class="section-header" onclick="toggleSection('sec-chu')">
+    <h3>🏛️ CHU 50% — Échelon 3</h3>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="color:#05a37a;font-size:13px;font-weight:700"><span id="m-c-nm">2 030€</span>/mois</div>
+      <button class="toggle on" id="tog-chu" onclick="event.stopPropagation();tog('chu')"></button>
+    </div>
+  </div>
+  <div class="section-body" id="sec-chu">
+    <div class="param"><label>Brut base + IESPE</label><span class="pval">3 094€</span></div>
+    <div class="param"><label>Charges sal. + IR</label><span class="pval">18%+20%</span></div>
+    <div style="font-size:10.5px;color:#888;padding-top:6px">Salaire fixe — indépendant du planning</div>
+  </div>
+</div>
+
+<!-- Gardes -->
+<div class="section" id="card-garde">
+  <div class="section-header" onclick="toggleSection('sec-garde')">
+    <h3>🌙 Gardes</h3>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="color:#6a0dad;font-size:13px;font-weight:700"><span id="m-g-nm">—</span>/mois</div>
+      <button class="toggle on" id="tog-garde" onclick="event.stopPropagation();tog('garde')"></button>
+    </div>
+  </div>
+  <div class="section-body" id="sec-garde">
+    <div class="param"><label>Brut / garde</label><span class="pval">759€</span></div>
+    <div class="param"><label>Charges sal. + IR</label><span class="pval">18%+20%</span></div>
+    <div class="param">
+      <label><strong>Gardes ce mois</strong></label>
+      <input type="number" id="g-nb" value="4" min="0" max="20" step="1" oninput="upAll()">
+      <span class="pval" id="m-g-ng" style="color:#6a0dad">—</span>
+    </div>
+    <div style="font-size:10.5px;color:#888;padding-top:6px">759×82%×80% par garde</div>
+  </div>
+</div>
+
+<!-- Planning -->
+<div class="section">
+  <div class="section-header" onclick="toggleSection('sec-planning')">
+    <h3>📅 Planning</h3>
+    <span style="font-size:12px;color:#aaa">Appuyer pour changer</span>
+  </div>
+  <div class="section-body" id="sec-planning">
+    <div class="legend-chips">
+      <span class="lchip" style="background:#ff6b35;color:#fff">🏥 Permadoc</span>
+      <span class="lchip" style="background:#4361ee;color:#fff">📚 Formation</span>
+      <span class="lchip" style="background:#06d6a0;color:#1a1a2e">🏛️ CHU</span>
+      <span class="lchip" style="background:#7b2fbe;color:#fff">🌙 Garde</span>
+    </div>
+    <div class="grid-note">Appuyez sur une case pour cycler entre les activités actives. Appui long = effacer.</div>
+    <div class="week-nav">
+      <button class="wtab active" id="tab-A" onclick="switchWeek('A')">Sem. A</button>
+      <button class="wtab" id="tab-B" onclick="switchWeek('B')">Sem. B</button>
+      <button class="week-b-toggle enabled" id="btn-weekB" onclick="toggleWeekB()">⇄ B active</button>
+      <button class="wbtn" onclick="clearWeek()">🗑</button>
+      <button class="wbtn" onclick="copyWeek()">📋→</button>
+    </div>
+    <div class="pgrid-mobile" id="pgrid"></div>
+  </div>
+</div>
+
+<!-- Détail du calcul -->
+<div class="section">
+  <div class="section-header" onclick="toggleSection('sec-detail')">
+    <h3>📊 Détail mensuel</h3>
+  </div>
+  <div class="section-body" id="sec-detail">
+    <div class="sum-detail">
+      <div class="sum-row">
+        <span class="label" id="lbl-semA">Planning Sem. A</span>
+        <span class="amount" id="d-a">0€</span>
+      </div>
+      <div class="sum-row" id="d-row-b">
+        <span class="label">Planning Sem. B</span>
+        <span class="amount" id="d-b">0€</span>
+      </div>
+      <div class="sum-row">
+        <span class="label" id="d-consult-lbl">Consultations / mois</span>
+        <span class="amount" id="d-consult">0€</span>
+      </div>
+      <div class="sum-row" id="d-row-zsd" style="display:none">
+        <span class="label">Zone sous-dotée</span>
+        <span class="amount" id="d-zsd" style="color:#c0392b">0€</span>
+      </div>
+      <div class="sum-row">
+        <span class="label">Gardes / mois</span>
+        <span class="amount" id="d-gardes">0€</span>
+      </div>
+      <div class="sum-row">
+        <span class="label">CHU fixe / mois</span>
+        <span class="amount" id="d-chu">0€</span>
+      </div>
+      <div class="sum-row total-row">
+        <span class="label">Total net / mois</span>
+        <span class="amount" id="d-tot">0€</span>
+      </div>
+      <div class="sum-row">
+        <span class="label" style="color:#888">soit / an</span>
+        <span class="amount" style="color:#888" id="d-yr">0€</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS = ['L','M','Me','J','V','S','D'];
+const DAYS_FULL = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+const PERIODS = ['Mat.','AM','Nuit'];
+const PKEYS = ['M','AM','N'];
+const ACT_CYCLE = [null,'permadoc','formation','chu','garde'];
+const ACT_LABEL_SHORT = {permadoc:'Perm.',formation:'Form.',chu:'CHU',garde:'Garde'};
+
+const S = {
+  active: {permadoc:true,formation:true,chu:true,garde:true},
+  week: 'A',
+  useWeekB: true,
+  weeks: {A:mkW(), B:mkW()},
+  openSections: {
+    'sec-permadoc':true,'sec-formation':false,'sec-chu':false,
+    'sec-garde':true,'sec-planning':true,'sec-detail':true
+  }
+};
+
+function mkW(){const w={};DAYS.forEach((_,d)=>PKEYS.forEach(p=>{w[d+p]=null}));return w}
+
+function toggleSection(id){
+  const el=document.getElementById(id);
+  const open=!S.openSections[id];
+  S.openSections[id]=open;
+  el.style.display=open?'':'none';
+}
+
+// Init section visibility
+window.addEventListener('DOMContentLoaded',()=>{
+  Object.entries(S.openSections).forEach(([id,open])=>{
+    const el=document.getElementById(id);
+    if(el) el.style.display=open?'':'none';
+  });
+  upAll();
+});
+
+function socialRate(){return +document.getElementById('p-social').value/100}
+function calcP(){
+  const price=+document.getElementById('p-price').value;
+  const pts=+document.getElementById('p-pts').value;
+  return price*pts*0.80*(1-socialRate());
+}
+function calcZSD(){
+  if(!document.getElementById('p-zsd-on').checked)return 0;
+  const nb=Math.min(6,+document.getElementById('p-zsd-nb').value);
+  return nb*200*0.80*(1-socialRate());
+}
+function calcF(){return(+document.getElementById('f-brut').value/2)*0.55*0.80}
+const calcC=()=>3094*0.82*0.80;
+const calcG=()=>759*0.82*0.80;
+function fmt(n){return Math.round(n).toLocaleString('fr-FR')+'€'}
+
+function weekNet(wk){
+  let t=0;
+  Object.values(S.weeks[wk]).forEach(act=>{
+    if(!act||!S.active[act])return;
+    if(act==='permadoc')t+=calcP();
+    else if(act==='formation')t+=calcF();
+  });
+  return t;
+}
+
+function upAll(){
+  const price=+document.getElementById('p-price').value;
+  const pts=+document.getElementById('p-pts').value;
+  const sr=socialRate();
+  document.getElementById('v-price').textContent=price+'€';
+  document.getElementById('v-pts').textContent=pts;
+  document.getElementById('v-social').textContent=Math.round(sr*100)+'%';
+  document.getElementById('m-p-ndj').textContent=S.active.permadoc?fmt(calcP()):'—';
+
+  const zsdOn=document.getElementById('p-zsd-on').checked;
+  document.getElementById('p-zsd-nb').disabled=!zsdOn;
+  if(zsdOn&&S.active.permadoc){
+    document.getElementById('m-zsd-amt').textContent='= '+fmt(calcZSD());
+  }else{
+    document.getElementById('m-zsd-amt').textContent='';
+  }
+
+  document.getElementById('m-f-ndj').textContent=S.active.formation?fmt(calcF()):'—';
+  document.getElementById('m-c-nm').textContent=S.active.chu?fmt(calcC()):'—';
+
+  const nbG=+document.getElementById('g-nb').value;
+  document.getElementById('m-g-ng').textContent=S.active.garde?fmt(calcG()):'—';
+  document.getElementById('m-g-nm').textContent=S.active.garde?fmt(calcG()*nbG):'—';
+
+  // Chips & card dimming
+  ['permadoc','formation','chu','garde'].forEach(a=>{
+    document.getElementById('card-'+a).style.opacity=S.active[a]?'':'0.45';
+  });
+
+  // Week B
+  const bEnabled=S.useWeekB;
+  document.getElementById('btn-weekB').textContent=bEnabled?'⇄ B active':'⇄ B off';
+  document.getElementById('btn-weekB').classList.toggle('enabled',bEnabled);
+  document.getElementById('tab-B').classList.toggle('inactive-week',!bEnabled);
+  document.getElementById('d-row-b').style.opacity=bEnabled?'':'0.35';
+  document.getElementById('d-row-b').style.textDecoration=bEnabled?'':'line-through';
+
+  const wa=weekNet('A');
+  const wb=weekNet('B');
+  const consultM=bEnabled?(wa+wb)*2.165:wa*4.33;
+  const zsdM=S.active.permadoc?calcZSD():0;
+  const gardesM=S.active.garde?calcG()*nbG:0;
+  const chuM=S.active.chu?calcC():0;
+  const tot=consultM+zsdM+gardesM+chuM;
+
+  document.getElementById('d-a').textContent=fmt(wa);
+  document.getElementById('d-b').textContent=fmt(wb);
+  document.getElementById('lbl-semA').textContent=bEnabled?'Planning Sem. A':'Planning Sem. A (×4.33)';
+  document.getElementById('d-consult-lbl').textContent=bEnabled?'Consultations/mois (A+B)×2.165':'Consultations/mois (A×4.33)';
+  document.getElementById('d-consult').textContent=fmt(consultM);
+  document.getElementById('d-row-zsd').style.display=zsdOn&&S.active.permadoc?'':'none';
+  document.getElementById('d-zsd').textContent=fmt(zsdM);
+  document.getElementById('d-gardes').textContent=fmt(gardesM);
+  document.getElementById('d-chu').textContent=fmt(chuM);
+  document.getElementById('d-tot').textContent=fmt(tot);
+  document.getElementById('d-yr').textContent=fmt(tot*12);
+  document.getElementById('st-tot').textContent=fmt(tot);
+  document.getElementById('st-yr').textContent=fmt(tot*12);
+
+  renderGrid();
+}
+
+function tog(act){
+  S.active[act]=!S.active[act];
+  const btn=document.getElementById('tog-'+act);
+  btn.classList.toggle('on',S.active[act]);
+  btn.classList.toggle('off',!S.active[act]);
+  upAll();
+}
+
+function toggleWeekB(){
+  S.useWeekB=!S.useWeekB;
+  if(!S.useWeekB&&S.week==='B')switchWeek('A');
+  else upAll();
+}
+
+function switchWeek(w){
+  S.week=w;
+  document.getElementById('tab-A').classList.toggle('active',w==='A');
+  document.getElementById('tab-B').classList.toggle('active',w==='B');
+  upAll();
+}
+
+function clearWeek(){
+  Object.keys(S.weeks[S.week]).forEach(k=>S.weeks[S.week][k]=null);
+  upAll();
+}
+function copyWeek(){
+  const src=S.week,dst=S.week==='A'?'B':'A';
+  Object.keys(S.weeks[src]).forEach(k=>S.weeks[dst][k]=S.weeks[src][k]);
+  showToast('Copié vers Sem. '+dst);
+  upAll();
+}
+
+// Tap to cycle
+function tapCell(di,pk){
+  const W=S.weeks[S.week];
+  const key=di+pk;
+  const cur=W[key];
+  const activeActs=ACT_CYCLE.filter(a=>a===null||S.active[a]);
+  const idx=activeActs.indexOf(cur);
+  W[key]=activeActs[(idx+1)%activeActs.length];
+  upAll();
+}
+// Long press to clear
+let pressTimer=null;
+function pressStart(di,pk){
+  pressTimer=setTimeout(()=>{
+    S.weeks[S.week][di+pk]=null;
+    upAll();
+    if(navigator.vibrate)navigator.vibrate(30);
+  },500);
+}
+function pressEnd(){clearTimeout(pressTimer)}
+
+function renderGrid(){
+  const grid=document.getElementById('pgrid');
+  const W=S.weeks[S.week];
+  let h='<div class="ph" style="background:transparent"></div>';
+  DAYS.forEach(d=>h+=`<div class="ph">${d}</div>`);
+  PERIODS.forEach((per,pi)=>{
+    const pk=PKEYS[pi];
+    h+=`<div class="per-lbl">${per}</div>`;
+    DAYS.forEach((_,di)=>{
+      const key=di+pk;
+      const act=W[key];
+      const cls=act?'pcell act-'+act:'pcell empty';
+      const lbl=act?ACT_LABEL_SHORT[act]:'';
+      h+=`<div class="${cls}"
+        onclick="tapCell(${di},'${pk}')"
+        ontouchstart="pressStart(${di},'${pk}')"
+        ontouchend="pressEnd()"
+        ontouchcancel="pressEnd()">${lbl}</div>`;
+    });
+  });
+  grid.innerHTML=h;
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function saveScenario(){
+  const name=document.getElementById('scenario-name').value.trim()||'scenario';
+  const data={
+    name,
+    savedAt:new Date().toLocaleString('fr-FR'),
+    active:S.active,
+    useWeekB:S.useWeekB,
+    params:{
+      permadocPrice:  +document.getElementById('p-price').value,
+      permadocPts:    +document.getElementById('p-pts').value,
+      permadocSocial: +document.getElementById('p-social').value,
+      permadocZsdOn:  document.getElementById('p-zsd-on').checked,
+      permadocZsdNb:  +document.getElementById('p-zsd-nb').value,
+      formationBrut:  +document.getElementById('f-brut').value,
+      gardesNb:       +document.getElementById('g-nb').value,
+    },
+    weeks:S.weeks
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=name.replace(/[^a-z0-9àâäéèêëîïôùûüç _-]/gi,'_')+'.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('✅ Sauvegardé');
+}
+
+function loadScenario(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.active)S.active=data.active;
+      if(data.useWeekB!==undefined)S.useWeekB=data.useWeekB;
+      if(data.weeks)S.weeks=data.weeks;
+      if(data.params){
+        const p=data.params;
+        if(p.permadocPrice  !=null)document.getElementById('p-price').value=p.permadocPrice;
+        if(p.permadocPts    !=null)document.getElementById('p-pts').value=p.permadocPts;
+        if(p.permadocSocial !=null)document.getElementById('p-social').value=p.permadocSocial;
+        if(p.permadocZsdOn  !=null)document.getElementById('p-zsd-on').checked=p.permadocZsdOn;
+        if(p.permadocZsdNb  !=null)document.getElementById('p-zsd-nb').value=p.permadocZsdNb;
+        if(p.formationBrut  !=null)document.getElementById('f-brut').value=p.formationBrut;
+        if(p.gardesNb       !=null)document.getElementById('g-nb').value=p.gardesNb;
+      }
+      if(data.name)document.getElementById('scenario-name').value=data.name;
+      ['permadoc','formation','chu','garde'].forEach(a=>{
+        const btn=document.getElementById('tog-'+a);
+        btn.classList.toggle('on',S.active[a]);
+        btn.classList.toggle('off',!S.active[a]);
+      });
+      upAll();
+      showToast('📂 Chargé : '+(data.name||file.name));
+    }catch{showToast('❌ Fichier invalide');}
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+</script>
+</body>
+</html>
